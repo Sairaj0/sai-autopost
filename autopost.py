@@ -15,6 +15,7 @@ import argparse
 import io
 import json
 import os
+import secrets as _secrets
 import sys
 import time
 import zipfile
@@ -24,7 +25,10 @@ import requests
 
 IST = timezone(timedelta(hours=5, minutes=30))
 STATE_FILE = "state.json"
-GRAPH_VERSION = os.environ.get("IG_GRAPH_VERSION", "v26.0")
+# New Meta apps use Unified login (graph.facebook.com, v27.0). Override
+# IG_GRAPH_HOST=graph.instagram.com only for a legacy Instagram Login token.
+GRAPH_HOST = os.environ.get("IG_GRAPH_HOST", "graph.facebook.com")
+GRAPH_VERSION = os.environ.get("IG_GRAPH_VERSION", "v27.0")
 YT_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.force-ssl",
@@ -97,7 +101,14 @@ def upload_youtube(manifest, pack_dir, dry_run=False):
     }
     if publish_at:
         dt = datetime.fromisoformat(publish_at).astimezone(timezone.utc)
-        status["publishAt"] = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if dt <= datetime.now(timezone.utc):
+            # Slot already passed (late dispatch): publishAt in the past is
+            # rejected by YouTube, so publish immediately instead.
+            print("Slot already passed; publishing immediately.")
+            publish_at = None
+            status["privacyStatus"] = yt.get("privacy", "public")
+        else:
+            status["publishAt"] = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     body = {
         "snippet": {
             "title": yt["title"][:100],
@@ -127,38 +138,84 @@ def upload_youtube(manifest, pack_dir, dry_run=False):
     video_id = response["id"]
     print(f"YouTube: https://youtu.be/{video_id}")
 
+    # Thumbnail/captions/comment are best-effort: a failure here must never
+    # turn a successful upload into a red run.
     thumb = manifest.get("thumbnail_file")
     if thumb and os.path.exists(os.path.join(pack_dir, thumb)):
-        youtube.thumbnails().set(
-            videoId=video_id,
-            media_body=MediaFileUpload(os.path.join(pack_dir, thumb)),
-        ).execute()
-        print("Thumbnail set.")
+        try:
+            youtube.thumbnails().set(
+                videoId=video_id,
+                media_body=MediaFileUpload(os.path.join(pack_dir, thumb)),
+            ).execute()
+            print("Thumbnail set.")
+        except Exception as exc:
+            print(f"WARNING: thumbnail failed (upload is fine): {exc}")
 
     cap = manifest.get("caption_file")
     if cap and os.path.exists(os.path.join(pack_dir, cap)):
-        youtube.captions().insert(
-            part="snippet",
-            body={"snippet": {"videoId": video_id, "language": "en",
-                              "name": "English", "isDraft": False}},
-            media_body=MediaFileUpload(os.path.join(pack_dir, cap)),
-        ).execute()
-        print("Captions uploaded.")
+        try:
+            youtube.captions().insert(
+                part="snippet",
+                body={"snippet": {"videoId": video_id, "language": "en",
+                                  "name": "English", "isDraft": False}},
+                media_body=MediaFileUpload(os.path.join(pack_dir, cap)),
+            ).execute()
+            print("Captions uploaded.")
+        except Exception as exc:
+            print(f"WARNING: captions failed (upload is fine): {exc}")
 
     if yt.get("first_comment"):
-        youtube.commentThreads().insert(
-            part="snippet",
-            body={"snippet": {"channelId": channel_id, "videoId": video_id,
-                              "topLevelComment": {"snippet": {"textOriginal": yt["first_comment"]}}}},
-        ).execute()
-        print(f"First comment posted. Pin it: https://studio.youtube.com/video/{video_id}/comments")
+        if publish_at:
+            # Comments cannot be posted on a private/scheduled video.
+            # Queue it; cron mode posts it once the slot has passed.
+            state = load_state()
+            state["packs"].append({
+                "kind": "yt_comment",
+                "id": manifest["id"],
+                "video_id": video_id,
+                "channel": yt["channel"],
+                "channel_id": channel_id,
+                "text": yt["first_comment"],
+                "publish_at_ist": publish_at,
+            })
+            save_state(state)
+            print(f"First comment queued for {publish_at} (posts after publish).")
+        elif yt.get("privacy") == "private":
+            # YouTube disables comments on private videos (403 on insert).
+            print("First comment skipped: comments are disabled on private videos.")
+        else:
+            try:
+                post_first_comment(youtube, channel_id, video_id, yt["first_comment"])
+            except Exception as exc:
+                print(f"WARNING: first comment failed (upload is fine): {exc}")
     return video_id
+
+
+def post_first_comment(youtube, channel_id, video_id, text):
+    # Guard against duplicates if a previous run posted but died before
+    # saving state: skip if an identical top-level comment already exists.
+    try:
+        existing = youtube.commentThreads().list(
+            part="snippet", videoId=video_id, maxResults=20).execute()
+        for item in existing.get("items", []):
+            top = item["snippet"]["topLevelComment"]["snippet"]
+            if top.get("textOriginal", "").strip() == text.strip():
+                print("First comment already present; skipping duplicate.")
+                return
+    except Exception:
+        pass  # listing can fail while comments are still warming up
+    youtube.commentThreads().insert(
+        part="snippet",
+        body={"snippet": {"channelId": channel_id, "videoId": video_id,
+                          "topLevelComment": {"snippet": {"textOriginal": text}}}},
+    ).execute()
+    print(f"First comment posted. Pin it: https://studio.youtube.com/video/{video_id}/comments")
 
 
 # ---------------- Instagram ----------------
 
 def ig_api(method, path, **kwargs):
-    url = f"https://graph.instagram.com/{GRAPH_VERSION}/{path}"
+    url = f"https://{GRAPH_HOST}/{GRAPH_VERSION}/{path}"
     kwargs.setdefault("params", {})["access_token"] = env("IG_TOKEN")
     resp = requests.request(method, url, timeout=60, **kwargs)
     data = resp.json()
@@ -178,7 +235,8 @@ def stage_on_github(video_path, pack_id):
     """Stage the Reel as a temporary GitHub Release asset (public URL,
     no card, no extra account). Deleted right after Instagram publishes."""
     repo = env("GITHUB_REPOSITORY")
-    tag = f"staging-{pack_id}"
+    # Random suffix: the repo is public, so staging URLs must not be guessable.
+    tag = f"staging-{pack_id}-{_secrets.token_hex(4)}"
     resp = requests.post(
         f"https://api.github.com/repos/{repo}/releases",
         headers=gh_headers(),
@@ -211,35 +269,37 @@ def delete_github_release(release_id, tag):
                     headers=gh_headers(), timeout=60)
 
 
-def create_ig_container(manifest, pack_dir):
-    ig = manifest["instagram"]
-    video_path = os.path.join(pack_dir, manifest["video_file"])
-    size_mb = os.path.getsize(video_path) / (1024 * 1024)
-    if size_mb > 300:
-        raise RuntimeError(f"Reel is {size_mb:.0f} MB; API limit is 300 MB.")
-    release_id, tag, url = stage_on_github(video_path, manifest["id"])
-    print(f"Staged: {url}")
+def create_ig_container(video_url, caption, thumb_offset_ms=500):
     container = ig_api("POST", f"{env('IG_USER_ID')}/media", data={
         "media_type": "REELS",
-        "video_url": url,
-        "caption": ig["caption"],
+        "video_url": video_url,
+        "caption": caption,
         "share_to_feed": "true",
-        "thumb_offset": str(ig.get("thumb_offset_ms", 500)),
+        "thumb_offset": str(thumb_offset_ms),
     })
-    return container["id"], release_id, tag
+    return container["id"]
 
 
 def publish_ig_container(container_id, release_id, tag):
-    for _ in range(60):
-        status = ig_api("GET", container_id, params={"fields": "status_code"})
-        code = status.get("status_code")
-        if code == "FINISHED":
-            break
-        if code in ("ERROR", "EXPIRED"):
-            raise RuntimeError(f"Container failed: {code}")
-        time.sleep(10)
-    published = ig_api("POST", f"{env('IG_USER_ID')}/media_publish",
-                       data={"creation_id": container_id})
+    try:
+        finished = False
+        for _ in range(150):  # up to ~25 minutes of processing
+            status = ig_api("GET", container_id, params={"fields": "status_code"})
+            code = status.get("status_code")
+            if code == "FINISHED":
+                finished = True
+                break
+            if code in ("ERROR", "EXPIRED"):
+                raise RuntimeError(f"Container failed: {code}")
+            time.sleep(10)
+        if not finished:
+            raise RuntimeError("Container still processing after 25 minutes; will retry next run.")
+        published = ig_api("POST", f"{env('IG_USER_ID')}/media_publish",
+                           data={"creation_id": container_id})
+    except Exception:
+        # Never leave an unreleased video sitting in a public staging release
+        # on a hard container error; transient retries keep it via state.
+        raise
     media_id = published["id"]
     info = ig_api("GET", media_id, params={"fields": "permalink"})
     print(f"Instagram published: {info.get('permalink', media_id)}")
@@ -289,40 +349,84 @@ def process_pack(url, publish_now=False, dry_run=False):
         if dry_run:
             print(f"DRY RUN: Instagram caption:\n{ig['caption']}")
             return
-        container_id, release_id, tag = create_ig_container(manifest, pack_dir)
+        video_path = os.path.join(pack_dir, manifest["video_file"])
+        size_mb = os.path.getsize(video_path) / (1024 * 1024)
+        if size_mb > 300:
+            raise RuntimeError(f"Reel is {size_mb:.0f} MB; API limit is 300 MB.")
+        release_id, tag, url = stage_on_github(video_path, manifest["id"])
+        print(f"Staged: {url}")
         slot = ig.get("publish_at_ist")
         due_soon = publish_now or not slot or \
             (datetime.fromisoformat(slot) - now_ist()) <= timedelta(hours=5)
         if due_soon:
             if slot and not publish_now:
                 sleep_until(slot)
+            container_id = create_ig_container(url, ig["caption"],
+                                               ig.get("thumb_offset_ms", 500))
             publish_ig_container(container_id, release_id, tag)
         else:
+            # Containers expire 24h after creation, so do NOT create one yet.
+            # Queue the staging URL + caption; cron mode creates the
+            # container at slot time. This makes day-ahead packs safe.
             state = load_state()
             state["packs"].append({
+                "kind": "ig_reel",
                 "id": manifest["id"],
-                "ig_container_id": container_id,
+                "ig_container_id": None,
+                "video_url": url,
+                "caption": ig["caption"],
+                "thumb_offset_ms": ig.get("thumb_offset_ms", 500),
                 "release_id": release_id,
                 "tag": tag,
                 "publish_at_ist": slot,
+                "attempts": 0,
             })
             save_state(state)
-            print(f"Instagram queued for {slot}; cron checks will publish it.")
+            print(f"Instagram queued for {slot}; container will be created at slot time.")
 
 
 def process_state():
     state = load_state()
+    packs = state.get("packs", [])
     remaining = []
-    for pack in state.get("packs", []):
+    for idx, pack in enumerate(packs):
         slot = pack.get("publish_at_ist")
         if slot and now_ist() < datetime.fromisoformat(slot):
             remaining.append(pack)
             continue
+        kind = pack.get("kind", "ig_reel")
+        if kind == "yt_comment":
+            print(f"Posting queued first comment for {pack['id']}")
+            try:
+                youtube = youtube_service(pack["channel"])
+                post_first_comment(youtube, pack["channel_id"],
+                                   pack["video_id"], pack["text"])
+            except Exception as exc:
+                print(f"ERROR posting comment for {pack['id']}: {exc} (will retry next run)")
+                remaining.append(pack)
+            continue
         print(f"Publishing queued pack {pack['id']}")
         try:
+            if not pack.get("ig_container_id"):
+                pack["ig_container_id"] = create_ig_container(
+                    pack["video_url"], pack["caption"],
+                    pack.get("thumb_offset_ms", 500))
+                # Persist the container id before publishing so a crash
+                # mid-publish retries the same container, not a duplicate.
+                state["packs"] = remaining + [pack] + packs[idx + 1:]
+                save_state(state)
             publish_ig_container(pack["ig_container_id"],
                                  pack.get("release_id"), pack.get("tag"))
         except Exception as exc:
+            msg = str(exc)
+            pack["attempts"] = pack.get("attempts", 0) + 1
+            if "EXPIRED" in msg or "ERROR" in msg:
+                pack["ig_container_id"] = None  # recreate next run
+            if pack["attempts"] >= 3:
+                print(f"Giving up on {pack['id']} after 3 attempts: {exc}")
+                if pack.get("release_id"):
+                    delete_github_release(pack["release_id"], pack.get("tag"))
+                continue
             print(f"ERROR publishing {pack['id']}: {exc} (will retry next run)")
             remaining.append(pack)
     state["packs"] = remaining
