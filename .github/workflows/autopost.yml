@@ -1,0 +1,72 @@
+name: Autopost
+
+on:
+  workflow_dispatch:
+    inputs:
+      pack_url:
+        description: "Pack zip download link from Muse"
+        required: false
+        type: string
+      publish_now:
+        description: "Publish Instagram immediately (ignore slot)"
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    # Slot windows in UTC (IST = UTC+5:30). Odd minutes dodge GitHub's
+    # top-of-hour congestion. 12:30 IST = 07:00 UTC, 19:30 IST = 14:00 UTC.
+    - cron: "3,13,23,33,43,53 6,7 * * *"
+    - cron: "3,13,23,33,43,53 13,14 * * *"
+    - cron: "17 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run autopost
+        env:
+          PACK_URL: ${{ inputs.pack_url }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_SHADOWHUNTER: ${{ secrets.YT_REFRESH_SHADOWHUNTER }}
+          YT_REFRESH_ATLAS: ${{ secrets.YT_REFRESH_ATLAS }}
+          EXPECTED_SHADOWHUNTER_ID: ${{ secrets.EXPECTED_SHADOWHUNTER_ID }}
+          EXPECTED_ATLAS_ID: ${{ secrets.EXPECTED_ATLAS_ID }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ inputs.publish_now }}" = "true" ]; then
+            python autopost.py --publish-now
+          else
+            python autopost.py
+          fi
+
+      - name: Save queue state
+        run: |
+          git config user.name "autopost-bot"
+          git config user.email "autopost-bot@users.noreply.github.com"
+          git add state.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No state change."
+          else
+            git commit -m "autopost: update queue state"
+            git push
+          fi
