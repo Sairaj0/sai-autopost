@@ -2,24 +2,6 @@
   "packs": [
     {
       "kind": "yt_comment",
-      "id": "atlas-ep01-long",
-      "video_id": "yES3sMUrrPg",
-      "channel": "atlas",
-      "channel_id": "UCfzkb4PzwzA5GHDZCHlk2Vg",
-      "text": "Real or fake? If a map showed an island for 136 years, would you have believed it? Tell us below. Next episode: Hy-Brasil.",
-      "publish_at_ist": "2026-12-21T05:30:00+05:30"
-    },
-    {
-      "kind": "yt_comment",
-      "id": "atlas-ep01-short2",
-      "video_id": "uDI30LwJoTU",
-      "channel": "atlas",
-      "channel_id": "UCfzkb4PzwzA5GHDZCHlk2Vg",
-      "text": "Real or fake? Next island appears every 7 years.",
-      "publish_at_ist": "2026-12-21T07:30:00+05:30"
-    },
-    {
-      "kind": "yt_comment",
       "id": "atlas-ep02-long",
       "video_id": "a-e3TLyIK30",
       "channel": "atlas",
