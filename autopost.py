@@ -434,6 +434,30 @@ def process_state():
     print(f"State: {len(remaining)} pack(s) still queued.")
 
 
+def atlas_story_short_once():
+    state = load_state()
+    if state.get("atlas_story_short_done"):
+        return
+    process_pack("https://muse.ai/files/1523995280798005/2168753204002963/pp4d2jynus9rtrq7es0m2fvk/pack.zip")
+    youtube = youtube_service("atlas")
+    channel_id = verify_channel(youtube, "atlas")
+    deleted = {}
+    for vid in ["YCl-CMf1AfE", "uDI30LwJoTU"]:
+        r = youtube.videos().list(part="snippet", id=vid).execute()
+        if not r.get("items"):
+            deleted[vid] = "already gone"
+            continue
+        sn = r["items"][0]["snippet"]
+        if sn["channelId"] != channel_id:
+            raise RuntimeError(f"{vid} not on Atlas channel, abort delete")
+        youtube.videos().delete(id=vid).execute()
+        deleted[vid] = "deleted: " + sn["title"]
+    state = load_state()
+    state["atlas_story_short_done"] = {"channel_id": channel_id, "deleted": deleted}
+    save_state(state)
+    print("ATLAS STORY SHORT DONE", deleted)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack-url", default=os.environ.get("PACK_URL", ""))
@@ -443,6 +467,7 @@ def main():
 
     if args.pack_url:
         process_pack(args.pack_url, publish_now=args.publish_now, dry_run=args.dry_run)
+    atlas_story_short_once()
     process_state()
 
 
