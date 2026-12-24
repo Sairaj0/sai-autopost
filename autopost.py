@@ -458,6 +458,37 @@ def atlas_story_short_once():
     print("ATLAS STORY SHORT DONE", deleted)
 
 
+def atlas_ep04_short_delete_once():
+    """One-time (Sai stopped Ep.4 Shorts, worst crop): delete ONLY the
+    scheduled Short AVXH9UpFVxE from Atlas. Long FbXvmVv6tN4 untouched."""
+    state = load_state()
+    if state.get("atlas_ep04_short_delete_done"):
+        return
+    vid = "AVXH9UpFVxE"
+    assert vid != "FbXvmVv6tN4"
+    youtube = youtube_service("atlas")
+    channel_id = verify_channel(youtube, "atlas")
+    expected_atlas = "UCfzkb4PzwzA5GHDZCHlk2Vg"
+    if channel_id != expected_atlas:
+        raise RuntimeError(f"Channel {channel_id} is not Atlas, abort delete")
+    r = youtube.videos().list(part="snippet,status", id=vid).execute()
+    if not r.get("items"):
+        result = "already gone"
+    else:
+        sn = r["items"][0]["snippet"]
+        if sn["channelId"] != channel_id:
+            raise RuntimeError(f"{vid} not on Atlas channel, abort delete")
+        youtube.videos().delete(id=vid).execute()
+        result = "deleted: " + sn["title"]
+    state = load_state()
+    state["packs"] = [p for p in state.get("packs", [])
+                      if p.get("id") != "atlas-ep04-short1"]
+    state["atlas_ep04_short_delete_done"] = {
+        "channel_id": channel_id, "deleted": {vid: result}}
+    save_state(state)
+    print("ATLAS EP04 SHORT DELETE DONE", vid, result)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack-url", default=os.environ.get("PACK_URL", ""))
@@ -468,6 +499,7 @@ def main():
     if args.pack_url:
         process_pack(args.pack_url, publish_now=args.publish_now, dry_run=args.dry_run)
     atlas_story_short_once()
+    atlas_ep04_short_delete_once()
     process_state()
 
 
