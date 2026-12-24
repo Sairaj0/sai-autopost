@@ -8,33 +8,6 @@
       "channel_id": "UCfzkb4PzwzA5GHDZCHlk2Vg",
       "text": "Real island hidden by fog, or the greatest mirage in history? Vote: REAL or MIRAGE",
       "publish_at_ist": "2026-12-22T05:30:00+05:30"
-    },
-    {
-      "kind": "yt_comment",
-      "id": "2026-12-24_khat_shadow",
-      "video_id": "GmdbudOixjk",
-      "channel": "shadowhunter",
-      "channel_id": "UCz8uqV3cwmmaubkQSVCJUVg",
-      "text": "Tumhi konasathi khat lihila ahe? \ud83d\udc8c",
-      "publish_at_ist": "2026-12-24T19:30:00+05:30"
-    },
-    {
-      "kind": "yt_comment",
-      "id": "atlas-ep04-eldorado",
-      "video_id": "FbXvmVv6tN4",
-      "channel": "atlas",
-      "channel_id": "UCfzkb4PzwzA5GHDZCHlk2Vg",
-      "text": "A golden man became a golden city \u2014 would you have sailed into the jungle to find it? Next: the island that moved across the ocean.",
-      "publish_at_ist": "2026-12-24T19:30:00+05:30"
-    },
-    {
-      "kind": "yt_comment",
-      "id": "atlas-ep04-short1",
-      "video_id": "AVXH9UpFVxE",
-      "channel": "atlas",
-      "channel_id": "UCfzkb4PzwzA5GHDZCHlk2Vg",
-      "text": "A golden man became a golden city \u2014 how did that happen? Full El Dorado story on the channel.",
-      "publish_at_ist": "2026-12-26T06:00:00+05:30"
     }
   ],
   "atlas_story_short_done": {
@@ -42,6 +15,12 @@
     "deleted": {
       "YCl-CMf1AfE": "deleted: An Island on Google Maps That Never Existed #Shorts",
       "uDI30LwJoTU": "deleted: They Sailed to the Island. Nothing Was There. #Shorts"
+    }
+  },
+  "atlas_ep04_short_delete_done": {
+    "channel_id": "UCfzkb4PzwzA5GHDZCHlk2Vg",
+    "deleted": {
+      "AVXH9UpFVxE": "deleted: A City Made of Gold? It Was One Man #Shorts"
     }
   }
 }
