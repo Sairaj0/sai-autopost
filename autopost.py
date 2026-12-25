@@ -489,6 +489,152 @@ def atlas_ep04_short_delete_once():
     print("ATLAS EP04 SHORT DELETE DONE", vid, result)
 
 
+
+def metadata_fix_once():
+    """One-time (Sai 2026-12-25): fix old public videos on Shadow + Atlas.
+
+    Idempotent: description block/question/hashtags appended only when
+    missing, core tags merged, synthetic-media set only for Atlas and
+    Shadow videos from the Dec-2026 AI system, first comment posted only
+    when the channel has no top-level comment yet. Scheduled/private/
+    unlisted videos are skipped (queued comments handle those). Titles
+    and thumbnails are verified, not rewritten blind; duplicate titles
+    are reported in state, never deleted here.
+    """
+    state = load_state()
+    if state.get("metadata_fix_20261225_done"):
+        return
+    plans = {
+        "shadowhunter": {
+            "expected": "UCz8uqV3cwmmaubkQSVCJUVg",
+            "tags": ["shadow hunter", "anime lyric video", "lyric video",
+                     "anime amv", "romantic song", "hindi song",
+                     "ai generated"],
+            "hashtags": "#shorts #lyricvideo #anime",
+            "ai_line": "AI-generated anime lyric video.",
+            "questions": [
+                "Konti line dilala lagli? Comment madhe sanga 👇",
+                "He gaana konasathi ahe? Comment madhe sanga 👇",
+                "Send this to your favourite person ❤️ Konti line best vatli?",
+            ],
+        },
+        "atlas": {
+            "expected": "UCfzkb4PzwzA5GHDZCHlk2Vg",
+            "tags": ["atlas of phantoms", "phantom places",
+                     "places that dont exist", "geography documentary",
+                     "history documentary", "old maps", "map mystery"],
+            "hashtags": "#documentary #geography #history",
+            "ai_line": "AI-generated documentary visuals.",
+            "questions": [
+                "Would you have believed this place was real? Tell me below 👇",
+                "Real place hidden by history, or a mapmaker's mistake? Vote below 👇",
+                "Which phantom place should the Atlas open next? Comment below 👇",
+            ],
+        },
+    }
+    report = {}
+    for channel_key, plan in plans.items():
+        youtube = youtube_service(channel_key)
+        channel_id = verify_channel(youtube, channel_key)
+        if channel_id != plan["expected"]:
+            raise RuntimeError(f"{channel_key} channel mismatch, abort fix")
+        ch = youtube.channels().list(
+            part="contentDetails", mine=True).execute()["items"][0]
+        uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+        video_ids, page = [], None
+        while True:
+            r = youtube.playlistItems().list(
+                part="contentDetails", playlistId=uploads,
+                maxResults=50, pageToken=page).execute()
+            video_ids += [i["contentDetails"]["videoId"]
+                          for i in r.get("items", [])]
+            page = r.get("nextPageToken")
+            if not page:
+                break
+        stats = {"total": len(video_ids), "updated": 0, "comments": 0,
+                 "skipped_not_public": 0, "thumb_missing": [],
+                 "duplicate_titles": [], "errors": []}
+        titles = {}
+        for start in range(0, len(video_ids), 50):
+            batch = video_ids[start:start + 50]
+            r = youtube.videos().list(
+                part="snippet,status", id=",".join(batch)).execute()
+            for item in r.get("items", []):
+                vid, sn, st = item["id"], item["snippet"], item["status"]
+                titles.setdefault(sn["title"].strip().lower(), []).append(vid)
+                if st.get("privacyStatus") != "public":
+                    stats["skipped_not_public"] += 1
+                    continue
+                if not sn.get("thumbnails"):
+                    stats["thumb_missing"].append(vid)
+                desc = sn.get("description", "") or ""
+                new_desc = desc
+                question = plan["questions"][sum(map(ord, vid)) % len(plan["questions"])]
+                if "?" not in new_desc:
+                    new_desc = (new_desc.rstrip() + "\n\n" + question).strip()
+                if "ai-generated" not in new_desc.lower() and "ai generated" not in new_desc.lower():
+                    if channel_key == "atlas" or sn.get("publishedAt", "") >= "2026-12-02":
+                        new_desc = (new_desc.rstrip() + "\n" + plan["ai_line"]).strip()
+                if "#" not in new_desc:
+                    new_desc = (new_desc.rstrip() + "\n" + plan["hashtags"]).strip()
+                tags = list(sn.get("tags", []) or [])
+                for t in plan["tags"]:
+                    if t.lower() not in [x.lower() for x in tags]:
+                        tags.append(t)
+                tags = tags[:15]
+                while sum(len(t) + 1 for t in tags) > 450 and len(tags) > len(plan["tags"]):
+                    tags.pop()
+                set_synthetic = (
+                    not st.get("containsSyntheticMedia")
+                    and (channel_key == "atlas"
+                         or sn.get("publishedAt", "") >= "2026-12-02"))
+                if new_desc != desc or tags != list(sn.get("tags", []) or []) or set_synthetic:
+                    snippet = {"title": sn["title"][:100],
+                               "description": new_desc[:5000],
+                               "tags": tags,
+                               "categoryId": sn.get("categoryId", "10")}
+                    for k in ("defaultLanguage", "defaultAudioLanguage"):
+                        if sn.get(k):
+                            snippet[k] = sn[k]
+                    body = {"id": vid, "snippet": snippet}
+                    part = "snippet"
+                    if set_synthetic:
+                        status = {"privacyStatus": "public",
+                                  "containsSyntheticMedia": True}
+                        for k in ("selfDeclaredMadeForKids", "embeddable",
+                                  "license", "publicStatsViewable"):
+                            if k in st:
+                                status[k] = st[k]
+                        body["status"] = status
+                        part = "snippet,status"
+                    try:
+                        youtube.videos().update(part=part, body=body).execute()
+                        stats["updated"] += 1
+                    except Exception as exc:
+                        stats["errors"].append(f"{vid} update: {exc}"[:200])
+                # First comment: only if channel has none yet (no duplicates).
+                try:
+                    existing = youtube.commentThreads().list(
+                        part="snippet", videoId=vid, maxResults=20).execute()
+                    own = any(
+                        (i["snippet"]["topLevelComment"]["snippet"]
+                         .get("authorChannelId", {}).get("value") == channel_id)
+                        for i in existing.get("items", []))
+                    if not own:
+                        post_first_comment(youtube, channel_id, vid, question)
+                        stats["comments"] += 1
+                except Exception as exc:
+                    stats["errors"].append(f"{vid} comment: {exc}"[:200])
+        stats["duplicate_titles"] = [
+            {"title": t, "video_ids": v} for t, v in titles.items() if len(v) > 1]
+        report[channel_key] = stats
+        print("METADATA FIX", channel_key, json.dumps(stats)[:1000])
+    state = load_state()
+    state["metadata_fix_20261225_done"] = report
+    save_state(state)
+    print("METADATA FIX DONE", json.dumps(report)[:2000])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack-url", default=os.environ.get("PACK_URL", ""))
@@ -500,6 +646,7 @@ def main():
         process_pack(args.pack_url, publish_now=args.publish_now, dry_run=args.dry_run)
     atlas_story_short_once()
     atlas_ep04_short_delete_once()
+    metadata_fix_once()
     process_state()
 
 
