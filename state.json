@@ -49,5 +49,43 @@
     "deleted": {
       "AVXH9UpFVxE": "deleted: A City Made of Gold? It Was One Man #Shorts"
     }
+  },
+  "metadata_fix_20261225_done": {
+    "shadowhunter": {
+      "total": 80,
+      "updated": 27,
+      "comments": 21,
+      "skipped_not_public": 53,
+      "thumb_missing": [],
+      "duplicate_titles": [
+        {
+          "title": "pmgc 2026 group green day 1 watchparty with snax #shorts",
+          "video_ids": [
+            "8kUqZqfNCzE",
+            "tlcR8GAaS1M",
+            "QAS73rYALDU"
+          ]
+        },
+        {
+          "title": "supercar racing in vice city gta 6 gameplay #shorts",
+          "video_ids": [
+            "q6No_w0SirM",
+            "Q9IfE2DbxR8",
+            "fqUfh767x4E",
+            "PWc9F8EFozo"
+          ]
+        }
+      ],
+      "errors": []
+    },
+    "atlas": {
+      "total": 11,
+      "updated": 9,
+      "comments": 1,
+      "skipped_not_public": 2,
+      "thumb_missing": [],
+      "duplicate_titles": [],
+      "errors": []
+    }
   }
 }
