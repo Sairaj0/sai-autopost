@@ -20,15 +20,6 @@
     },
     {
       "kind": "yt_comment",
-      "id": "2026-12-26_dooron_dooron_shadow",
-      "video_id": "MdIFcwc3xmQ",
-      "channel": "shadowhunter",
-      "channel_id": "UCz8uqV3cwmmaubkQSVCJUVg",
-      "text": "Kahaan tu, kahaan main? \ud83c\udf19",
-      "publish_at_ist": "2026-12-26T19:30:00+05:30"
-    },
-    {
-      "kind": "yt_comment",
       "id": "2026-12-26_dooron_dooron_shadow_v5",
       "video_id": "EMjbND3-qok",
       "channel": "shadowhunter",
@@ -87,5 +78,12 @@
       "duplicate_titles": [],
       "errors": []
     }
+  },
+  "dooron_v1_delete_done": {
+    "channel_id": "UCz8uqV3cwmmaubkQSVCJUVg",
+    "deleted": {
+      "MdIFcwc3xmQ": "deleted: Dooron Dooron \ud83c\udf19 Paresh Pahuja | Kahaan Tu Kahaan Main #shorts"
+    },
+    "kept_v5": "EMjbND3-qok"
   }
 }
