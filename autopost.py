@@ -635,6 +635,40 @@ def metadata_fix_once():
     print("METADATA FIX DONE", json.dumps(report)[:2000])
 
 
+
+def dooron_v1_delete_once():
+    """One-time (Sai 2026-12-26 confirmed): delete ONLY old rejected
+    Dooron v1 MdIFcwc3xmQ from ShadowHunter. Keep v5 EMjbND3-qok."""
+    state = load_state()
+    if state.get("dooron_v1_delete_done"):
+        return
+    vid = "MdIFcwc3xmQ"
+    assert vid != "EMjbND3-qok"
+    youtube = youtube_service("shadowhunter")
+    channel_id = verify_channel(youtube, "shadowhunter")
+    if channel_id != "UCz8uqV3cwmmaubkQSVCJUVg":
+        raise RuntimeError(f"Channel {channel_id} is not ShadowHunter, abort delete")
+    r = youtube.videos().list(part="snippet,status", id=vid).execute()
+    if not r.get("items"):
+        result = "already gone"
+    else:
+        sn = r["items"][0]["snippet"]
+        if sn["channelId"] != channel_id:
+            raise RuntimeError(f"{vid} not on ShadowHunter channel, abort delete")
+        if "dooron" not in sn["title"].lower():
+            raise RuntimeError(f"{vid} title mismatch, abort delete: {sn['title']}")
+        youtube.videos().delete(id=vid).execute()
+        result = "deleted: " + sn["title"]
+    state = load_state()
+    state["packs"] = [p for p in state.get("packs", [])
+                      if p.get("video_id") != vid]
+    state["dooron_v1_delete_done"] = {
+        "channel_id": channel_id, "deleted": {vid: result},
+        "kept_v5": "EMjbND3-qok"}
+    save_state(state)
+    print("DOORON V1 DELETE DONE", vid, result)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack-url", default=os.environ.get("PACK_URL", ""))
@@ -647,6 +681,7 @@ def main():
     atlas_story_short_once()
     atlas_ep04_short_delete_once()
     metadata_fix_once()
+    dooron_v1_delete_once()
     process_state()
 
 
