@@ -669,6 +669,111 @@ def dooron_v1_delete_once():
     print("DOORON V1 DELETE DONE", vid, result)
 
 
+def tu_keh_de_toh_fix_once():
+    """One-time (Sai 2026-12-28): fix Tu Keh De Toh Short metadata on
+    ShadowHunter. Finds today's upload, sets approved title/description/
+    tags/synthetic-media, posts/queues first comment. No re-upload/delete."""
+    state = load_state()
+    if state.get("tu_keh_de_toh_fix_20261228_done"):
+        return
+    youtube = youtube_service("shadowhunter")
+    channel_id = verify_channel(youtube, "shadowhunter")
+    if channel_id != "UCz8uqV3cwmmaubkQSVCJUVg":
+        raise RuntimeError(f"Channel {channel_id} is not ShadowHunter, abort fix")
+    ch = youtube.channels().list(part="contentDetails", mine=True).execute()["items"][0]
+    uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+    r = youtube.playlistItems().list(part="contentDetails", playlistId=uploads,
+                                     maxResults=10).execute()
+    video_ids = [i["contentDetails"]["videoId"] for i in r.get("items", [])]
+    items = []
+    if video_ids:
+        items = youtube.videos().list(
+            part="snippet,status,statistics,contentDetails",
+            id=",".join(video_ids)).execute().get("items", [])
+    # Uploads playlist order is newest first; keep that order.
+    by_id = {i["id"]: i for i in items}
+    ordered = [by_id[v] for v in video_ids if v in by_id]
+    def is_match(item):
+        sn = item["snippet"]
+        text = (sn.get("title", "") + " " + sn.get("description", "")).lower()
+        return "tu keh de toh" in text or "anuv jain" in text
+    matches = [i for i in ordered if is_match(i)]
+    today = [i for i in ordered
+             if i["snippet"].get("publishedAt", "") >= "2026-12-28T00:00:00Z"]
+    if matches:
+        target = matches[0]
+    elif len(today) == 1:
+        target = today[0]
+    else:
+        print("TU KEH DE TOH FIX: no unambiguous target today; "
+              f"matches={len(matches)} today={len(today)}; will retry next run")
+        return
+    vid, sn, st = target["id"], target["snippet"], target["status"]
+    if sn["channelId"] != channel_id:
+        raise RuntimeError(f"{vid} not on ShadowHunter channel, abort fix")
+    before = {"title": sn.get("title"), "description": sn.get("description"),
+              "tags": sn.get("tags", []), "privacy": st.get("privacyStatus"),
+              "publish_at": st.get("publishAt"),
+              "synthetic": st.get("containsSyntheticMedia"),
+              "views": target.get("statistics", {}).get("viewCount")}
+    title = "Tu Keh De Toh ❤️ | Anuv Jain | Lyric Shorts"
+    desc = ("Tu keh de toh aaj se dil tera hai ❤️\n"
+            "Tu Keh De Toh — Anuv Jain | AI-generated lyric visual\n"
+            "#tukehdetoh #anuvjain #lyricshorts #shadowhunteramv #aigenerated")
+    tags = ["tu keh de toh", "anuv jain", "hindi lyric shorts",
+            "romantic lyric video", "shadowhunteramv"]
+    snippet = {"title": title, "description": desc, "tags": tags,
+               "categoryId": "10"}
+    for k in ("defaultLanguage", "defaultAudioLanguage"):
+        if sn.get(k):
+            snippet[k] = sn[k]
+    status = {"privacyStatus": st.get("privacyStatus", "public"),
+              "containsSyntheticMedia": True}
+    for k in ("publishAt", "selfDeclaredMadeForKids", "embeddable",
+              "license", "publicStatsViewable"):
+        if k in st:
+            status[k] = st[k]
+    youtube.videos().update(part="snippet,status",
+                            body={"id": vid, "snippet": snippet,
+                                  "status": status}).execute()
+    comment = "Kis ko kehna hai ye line? Tag karo 👇"
+    comment_state = "pending"
+    if st.get("privacyStatus") == "public":
+        post_first_comment(youtube, channel_id, vid, comment)
+        comment_state = "posted_or_already_present"
+    elif st.get("publishAt"):
+        state = load_state()
+        if not any(p.get("video_id") == vid and p.get("text") == comment
+                   for p in state.get("packs", [])):
+            state["packs"].append({
+                "kind": "yt_comment", "id": "tu-keh-de-toh-20261228",
+                "video_id": vid, "channel": "shadowhunter",
+                "channel_id": channel_id, "text": comment,
+                "publish_at_ist": datetime.fromisoformat(
+                    st["publishAt"].replace("Z", "+00:00")
+                ).astimezone(IST).isoformat()})
+            save_state(state)
+        comment_state = "queued_for_publish"
+    # Read back to verify.
+    chk = youtube.videos().list(part="snippet,status,statistics",
+                                id=vid).execute()["items"][0]
+    after = {"title": chk["snippet"].get("title"),
+             "description": chk["snippet"].get("description"),
+             "tags": chk["snippet"].get("tags", []),
+             "privacy": chk["status"].get("privacyStatus"),
+             "publish_at": chk["status"].get("publishAt"),
+             "synthetic": chk["status"].get("containsSyntheticMedia"),
+             "views": chk.get("statistics", {}).get("viewCount")}
+    state = load_state()
+    state["tu_keh_de_toh_fix_20261228_done"] = {
+        "channel_id": channel_id, "video_id": vid,
+        "url": f"https://www.youtube.com/shorts/{vid}",
+        "duplicates_found": [i["id"] for i in matches[1:]],
+        "before": before, "after": after, "first_comment": comment_state}
+    save_state(state)
+    print("TU KEH DE TOH FIX DONE", vid, json.dumps(after, ensure_ascii=False))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack-url", default=os.environ.get("PACK_URL", ""))
@@ -682,6 +787,7 @@ def main():
     atlas_ep04_short_delete_once()
     metadata_fix_once()
     dooron_v1_delete_once()
+    tu_keh_de_toh_fix_once()
     process_state()
 
 
