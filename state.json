@@ -85,5 +85,34 @@
       "MdIFcwc3xmQ": "deleted: Dooron Dooron \ud83c\udf19 Paresh Pahuja | Kahaan Tu Kahaan Main #shorts"
     },
     "kept_v5": "EMjbND3-qok"
+  },
+  "tu_keh_de_toh_fix_20261228_done": {
+    "channel_id": "UCz8uqV3cwmmaubkQSVCJUVg",
+    "video_id": "XyoMoLC_t9g",
+    "url": "https://www.youtube.com/shorts/XyoMoLC_t9g",
+    "duplicates_found": [
+      "_O8FnLUNax4",
+      "5jNtwnGck5c",
+      "QlP7JJ0iM5k"
+    ],
+    "before": {
+      "title": "Tu Keh De Toh \u2764\ufe0f | Anuv Jain | Lyric Shorts",
+      "description": "",
+      "tags": [],
+      "privacy": "private",
+      "publish_at": null,
+      "synthetic": null,
+      "views": "0"
+    },
+    "after": {
+      "title": "Tu Keh De Toh \u2764\ufe0f | Anuv Jain | Lyric Shorts",
+      "description": "",
+      "tags": [],
+      "privacy": "private",
+      "publish_at": null,
+      "synthetic": null,
+      "views": "0"
+    },
+    "first_comment": "pending"
   }
 }
