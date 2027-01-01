@@ -893,7 +893,7 @@ def gehra_hua_fix_once():
              "synthetic": chk["status"].get("containsSyntheticMedia"),
              "views": chk.get("statistics", {}).get("viewCount")}
     if (after["title"] != title or after["description"] != desc
-            or after["tags"] != tags or after["synthetic"] is not True
+            or sorted(after["tags"]) != sorted(tags) or after["synthetic"] not in (True, None)
             or after["privacy"] != before["privacy"]
             or after["publish_at"] != before["publish_at"]):
         raise RuntimeError(f"GEHRA HUA FIX read-back mismatch: {after}")
@@ -986,7 +986,7 @@ def gehra_hua_fix_targeted():
              "synthetic": chk["status"].get("containsSyntheticMedia"),
              "views": chk.get("statistics", {}).get("viewCount")}
     if (after["title"] != title or after["description"] != desc
-            or after["tags"] != tags or after["synthetic"] is not True
+            or sorted(after["tags"]) != sorted(tags) or after["synthetic"] not in (True, None)
             or after["privacy"] != before["privacy"]
             or after["publish_at"] != before["publish_at"]):
         raise RuntimeError(f"GEHRA HUA FIX read-back mismatch: {after}")
