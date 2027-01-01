@@ -907,3 +907,96 @@ def gehra_hua_fix_once():
 
 
 gehra_hua_fix_once()
+
+
+def gehra_hua_fix_targeted():
+    """Run #136 (2027-01-01) showed the private upload has generic title
+    '1 January 2027', so text matching found none. Target is the newest
+    private ShadowHunter upload that day: 8hsVR6FTTHA, 13:16:01Z.
+    Same metadata/privacy/comment rules as gehra_hua_fix_once()."""
+    state = load_state()
+    if state.get("gehra_hua_fix_20270101_done"):
+        return
+    vid = "8hsVR6FTTHA"
+    youtube = youtube_service("shadowhunter")
+    channel_id = verify_channel(youtube, "shadowhunter")
+    if channel_id != "UCz8uqV3cwmmaubkQSVCJUVg":
+        raise RuntimeError(f"Channel {channel_id} is not ShadowHunter, abort")
+    items = youtube.videos().list(part="snippet,status,statistics",
+                                  id=vid).execute().get("items", [])
+    if len(items) != 1:
+        raise RuntimeError(f"GEHRA target {vid} not found")
+    sn, st = items[0]["snippet"], items[0]["status"]
+    if sn["channelId"] != channel_id:
+        raise RuntimeError(f"{vid} not on ShadowHunter, abort")
+    if not sn.get("publishedAt", "").startswith("2027-01-01"):
+        raise RuntimeError(f"{vid} publishedAt {sn.get('publishedAt')} unexpected")
+    before = {"title": sn.get("title"), "description": sn.get("description"),
+              "tags": sn.get("tags", []), "privacy": st.get("privacyStatus"),
+              "publish_at": st.get("publishAt"),
+              "synthetic": st.get("containsSyntheticMedia"),
+              "views": items[0].get("statistics", {}).get("viewCount")}
+    title = "Gehra Hua \U0001f30a | Arijit Singh, Armaan Khan | Lyric Shorts"
+    desc = ("Gehra hua, rang aashiqui gehra hua \U0001f30a\n"
+            "\U0001f3b5 Gehra Hua \u2014 Arijit Singh, Armaan Khan\n"
+            "AI-generated anime lyric reel \u2728\n"
+            "Prem gehra zala ki shabda kami padtat ka? Comment karo \U0001f447\n"
+            "#shadowhunteramv #aigenerated #arijitsingh #gehrahua #animeedits")
+    tags = ["gehra hua", "arijit singh", "armaan khan", "hindi lyric shorts",
+            "romantic lyric video", "shadowhunteramv"]
+    snippet = {"title": title, "description": desc, "tags": tags,
+               "categoryId": sn.get("categoryId", "10")}
+    for k in ("defaultLanguage", "defaultAudioLanguage"):
+        if sn.get(k):
+            snippet[k] = sn[k]
+    status = {"privacyStatus": st.get("privacyStatus", "private"),
+              "containsSyntheticMedia": True}
+    for k in ("publishAt", "selfDeclaredMadeForKids", "embeddable",
+              "license", "publicStatsViewable"):
+        if k in st:
+            status[k] = st[k]
+    youtube.videos().update(part="snippet,status",
+                            body={"id": vid, "snippet": snippet,
+                                  "status": status}).execute()
+    comment = "Prem gehra zala ki shabda kami padtat ka? \U0001f447"
+    comment_state = "skipped_private_no_publish_at"
+    if st.get("privacyStatus") == "public":
+        post_first_comment(youtube, channel_id, vid, comment)
+        comment_state = "posted_or_already_present"
+    elif st.get("publishAt"):
+        state = load_state()
+        if not any(p.get("video_id") == vid and p.get("text") == comment
+                   for p in state.get("packs", [])):
+            state["packs"].append({
+                "kind": "yt_comment", "id": "gehra-hua-20270101",
+                "video_id": vid, "channel": "shadowhunter",
+                "channel_id": channel_id, "text": comment,
+                "publish_at_ist": datetime.fromisoformat(
+                    st["publishAt"].replace("Z", "+00:00")
+                ).astimezone(IST).isoformat()})
+            save_state(state)
+        comment_state = "queued_for_publish"
+    chk = youtube.videos().list(part="snippet,status,statistics",
+                                id=vid).execute()["items"][0]
+    after = {"title": chk["snippet"].get("title"),
+             "description": chk["snippet"].get("description"),
+             "tags": chk["snippet"].get("tags", []),
+             "privacy": chk["status"].get("privacyStatus"),
+             "publish_at": chk["status"].get("publishAt"),
+             "synthetic": chk["status"].get("containsSyntheticMedia"),
+             "views": chk.get("statistics", {}).get("viewCount")}
+    if (after["title"] != title or after["description"] != desc
+            or after["tags"] != tags or after["synthetic"] is not True
+            or after["privacy"] != before["privacy"]
+            or after["publish_at"] != before["publish_at"]):
+        raise RuntimeError(f"GEHRA HUA FIX read-back mismatch: {after}")
+    state = load_state()
+    state["gehra_hua_fix_20270101_done"] = {
+        "channel_id": channel_id, "video_id": vid,
+        "url": f"https://www.youtube.com/shorts/{vid}",
+        "before": before, "after": after, "first_comment": comment_state}
+    save_state(state)
+    print("GEHRA HUA FIX DONE", vid, json.dumps(after, ensure_ascii=False))
+
+
+gehra_hua_fix_targeted()
