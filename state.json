@@ -105,5 +105,43 @@
       "views": "0"
     },
     "first_comment": "pending"
+  },
+  "gehra_hua_fix_20270101_done": {
+    "channel_id": "UCz8uqV3cwmmaubkQSVCJUVg",
+    "video_id": "8hsVR6FTTHA",
+    "url": "https://www.youtube.com/shorts/8hsVR6FTTHA",
+    "before": {
+      "title": "Gehra Hua \ud83c\udf0a | Arijit Singh, Armaan Khan | Lyric Shorts",
+      "description": "Gehra hua, rang aashiqui gehra hua \ud83c\udf0a\n\ud83c\udfb5 Gehra Hua \u2014 Arijit Singh, Armaan Khan\nAI-generated anime lyric reel \u2728\nPrem gehra zala ki shabda kami padtat ka? Comment karo \ud83d\udc47\n#shadowhunteramv #aigenerated #arijitsingh #gehrahua #animeedits",
+      "tags": [
+        "arijit singh",
+        "armaan khan",
+        "gehra hua",
+        "hindi lyric shorts",
+        "romantic lyric video",
+        "shadowhunteramv"
+      ],
+      "privacy": "public",
+      "publish_at": null,
+      "synthetic": null,
+      "views": "13"
+    },
+    "after": {
+      "title": "Gehra Hua \ud83c\udf0a | Arijit Singh, Armaan Khan | Lyric Shorts",
+      "description": "Gehra hua, rang aashiqui gehra hua \ud83c\udf0a\n\ud83c\udfb5 Gehra Hua \u2014 Arijit Singh, Armaan Khan\nAI-generated anime lyric reel \u2728\nPrem gehra zala ki shabda kami padtat ka? Comment karo \ud83d\udc47\n#shadowhunteramv #aigenerated #arijitsingh #gehrahua #animeedits",
+      "tags": [
+        "arijit singh",
+        "armaan khan",
+        "gehra hua",
+        "hindi lyric shorts",
+        "romantic lyric video",
+        "shadowhunteramv"
+      ],
+      "privacy": "public",
+      "publish_at": null,
+      "synthetic": null,
+      "views": "13"
+    },
+    "first_comment": "posted_or_already_present"
   }
 }
