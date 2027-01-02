@@ -154,5 +154,105 @@
       "synthetic": null,
       "views": "0"
     }
+  },
+  "jukebox_thumbnail_v5_20270102_done": {
+    "channel_id": "UCz8uqV3cwmmaubkQSVCJUVg",
+    "video_id": "mrHXfgpDn2I",
+    "url": "https://www.youtube.com/watch?v=mrHXfgpDn2I",
+    "before": {
+      "title": "6 Trending Love Songs 2027 \u2764\ufe0f Tu Mil Jaaye | Finding Her | Jo Tum Mere Ho | Anime Jukebox",
+      "privacy": "public",
+      "thumbnails": {
+        "default": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/default.jpg",
+          "width": 120,
+          "height": 90
+        },
+        "medium": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/mqdefault.jpg",
+          "width": 320,
+          "height": 180
+        },
+        "high": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/hqdefault.jpg",
+          "width": 480,
+          "height": 360
+        },
+        "standard": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/sddefault.jpg",
+          "width": 640,
+          "height": 480
+        },
+        "maxres": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/maxresdefault.jpg",
+          "width": 1280,
+          "height": 720
+        }
+      }
+    },
+    "after": {
+      "title": "6 Trending Love Songs 2027 \u2764\ufe0f Tu Mil Jaaye | Finding Her | Jo Tum Mere Ho | Anime Jukebox",
+      "privacy": "public",
+      "thumbnails": {
+        "default": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/default.jpg",
+          "width": 120,
+          "height": 90
+        },
+        "medium": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/mqdefault.jpg",
+          "width": 320,
+          "height": 180
+        },
+        "high": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/hqdefault.jpg",
+          "width": 480,
+          "height": 360
+        },
+        "standard": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/sddefault.jpg",
+          "width": 640,
+          "height": 480
+        },
+        "maxres": {
+          "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/maxresdefault.jpg",
+          "width": 1280,
+          "height": 720
+        }
+      },
+      "set_response": {
+        "kind": "youtube#thumbnailSetResponse",
+        "etag": "uBpBS7r6Qy6fm0SNJDDt6z5dNL0",
+        "items": [
+          {
+            "default": {
+              "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/default.jpg",
+              "width": 120,
+              "height": 90
+            },
+            "medium": {
+              "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/mqdefault.jpg",
+              "width": 320,
+              "height": 180
+            },
+            "high": {
+              "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/hqdefault.jpg",
+              "width": 480,
+              "height": 360
+            },
+            "standard": {
+              "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/sddefault.jpg",
+              "width": 640,
+              "height": 480
+            },
+            "maxres": {
+              "url": "https://i.ytimg.com/vi/mrHXfgpDn2I/maxresdefault.jpg",
+              "width": 1280,
+              "height": 720
+            }
+          }
+        ]
+      }
+    }
   }
 }
