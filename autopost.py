@@ -1036,3 +1036,58 @@ def jukebox_pilot6_upload_once():
 
 
 jukebox_pilot6_upload_once()
+
+
+def jukebox_thumbnail_v5_once():
+    """One-time (Sai approved V5, 2027-01-02): set approved thumbnail on
+    jukebox long video mrHXfgpDn2I. Channel + video + title guards;
+    state guard prevents repeat. No metadata/privacy change."""
+    state = load_state()
+    if state.get("jukebox_thumbnail_v5_20270102_done"):
+        return
+    vid = "mrHXfgpDn2I"
+    youtube = youtube_service("shadowhunter")
+    channel_id = verify_channel(youtube, "shadowhunter")
+    if channel_id != "UCz8uqV3cwmmaubkQSVCJUVg":
+        raise RuntimeError(f"Channel {channel_id} is not ShadowHunter, abort")
+    items = youtube.videos().list(part="snippet,status", id=vid).execute().get("items", [])
+    if len(items) != 1:
+        raise RuntimeError(f"JUKEBOX THUMB target {vid} not found")
+    sn, st = items[0]["snippet"], items[0]["status"]
+    if sn["channelId"] != channel_id:
+        raise RuntimeError(f"{vid} not on ShadowHunter channel, abort")
+    expected_title = "6 Trending Love Songs 2027 \u2764\ufe0f Tu Mil Jaaye | Finding Her | Jo Tum Mere Ho | Anime Jukebox"
+    if sn.get("title") != expected_title:
+        raise RuntimeError(f"{vid} title mismatch: {sn.get('title')!r}, abort")
+    before = {"title": sn.get("title"), "privacy": st.get("privacyStatus"),
+              "thumbnails": sn.get("thumbnails", {})}
+    resp = requests.get(
+        "https://muse.ai/files/1523995280798005/1519835730084207/c8l2ydsg1hr4ujmmz1b76j3j/thumbnail-6songs-v5.jpg",
+        timeout=120)
+    resp.raise_for_status()
+    if not resp.content.startswith(b"\xff\xd8") or len(resp.content) > 2 * 1024 * 1024:
+        raise RuntimeError("JUKEBOX THUMB downloaded file is not a valid JPEG under 2MB")
+    thumb_path = "thumbnail-6songs-v5.jpg"
+    with open(thumb_path, "wb") as f:
+        f.write(resp.content)
+    from googleapiclient.http import MediaFileUpload
+    set_resp = youtube.thumbnails().set(
+        videoId=vid,
+        media_body=MediaFileUpload(thumb_path, mimetype="image/jpeg")).execute()
+    chk = youtube.videos().list(part="snippet,status", id=vid).execute()["items"][0]
+    after = {"title": chk["snippet"].get("title"),
+             "privacy": chk["status"].get("privacyStatus"),
+             "thumbnails": chk["snippet"].get("thumbnails", {}),
+             "set_response": set_resp}
+    if after["title"] != before["title"] or after["privacy"] != before["privacy"]:
+        raise RuntimeError(f"JUKEBOX THUMB read-back mismatch: {after}")
+    state = load_state()
+    state["jukebox_thumbnail_v5_20270102_done"] = {
+        "channel_id": channel_id, "video_id": vid,
+        "url": f"https://www.youtube.com/watch?v={vid}",
+        "before": before, "after": after}
+    save_state(state)
+    print("JUKEBOX THUMBNAIL V5 DONE", vid, json.dumps(after, ensure_ascii=False))
+
+
+jukebox_thumbnail_v5_once()
