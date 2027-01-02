@@ -1000,3 +1000,39 @@ def gehra_hua_fix_targeted():
 
 
 gehra_hua_fix_targeted()
+
+
+def jukebox_pilot6_upload_once():
+    """One-time (Sai approved 2027-01-02): upload 6-song trending jukebox
+    long video to ShadowHunter, public now, synthetic-media Yes.
+    Duplicate guard: exact title already on channel = record, no upload."""
+    state = load_state()
+    if state.get("jukebox_pilot6_20270102_done"):
+        return
+    youtube = youtube_service("shadowhunter")
+    channel_id = verify_channel(youtube, "shadowhunter")
+    if channel_id != "UCz8uqV3cwmmaubkQSVCJUVg":
+        raise RuntimeError(f"Channel {channel_id} is not ShadowHunter, abort")
+    title = "6 Trending Love Songs 2027 \u2764\ufe0f Tu Mil Jaaye | Finding Her | Jo Tum Mere Ho | Anime Jukebox"
+    ch = youtube.channels().list(part="contentDetails", mine=True).execute()["items"][0]
+    uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+    r = youtube.playlistItems().list(part="snippet,contentDetails", playlistId=uploads, maxResults=50).execute()
+    for i in r.get("items", []):
+        if i["snippet"].get("title", "").strip() == title:
+            vid = i["contentDetails"]["videoId"]
+            state = load_state()
+            state["jukebox_pilot6_20270102_done"] = {"channel_id": channel_id, "video_id": vid, "url": f"https://www.youtube.com/watch?v={vid}", "duplicate_existing": True}
+            save_state(state)
+            print("JUKEBOX PILOT6 DUPLICATE EXISTING", vid)
+            return
+    manifest, pack_dir = download_pack("https://muse.ai/files/1523995280798005/1885265226151353/efcb0zqcw8v6kjqtyk7r4vsh/jukebox-pilot6-yt-pack.zip")
+    vid = upload_youtube(manifest, pack_dir)
+    chk = youtube.videos().list(part="snippet,status,statistics", id=vid).execute()["items"][0]
+    after = {"title": chk["snippet"].get("title"), "privacy": chk["status"].get("privacyStatus"), "synthetic": chk["status"].get("containsSyntheticMedia"), "views": chk.get("statistics", {}).get("viewCount")}
+    state = load_state()
+    state["jukebox_pilot6_20270102_done"] = {"channel_id": channel_id, "video_id": vid, "url": f"https://www.youtube.com/watch?v={vid}", "after": after}
+    save_state(state)
+    print("JUKEBOX PILOT6 DONE", vid, json.dumps(after, ensure_ascii=False))
+
+
+jukebox_pilot6_upload_once()
